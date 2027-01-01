@@ -149,7 +149,12 @@ function isBillPayment(t) {
   return t.category === 'Bill Payment' || t.isBillPayment === true;
 }
 
+function isCredit(t) {
+  return (t.type || 'debit').toLowerCase() === 'credit';
+}
+
 function methodStyle(t) {
+  if (isCredit(t)) return { cls: 'credit', emoji: '↙️', label: 'Credit' };
   if (isBillPayment(t)) return { cls: 'bill', emoji: '🧾', label: 'CC Bill' };
   const m = (t.method || '').toLowerCase();
   if (m.includes('credit')) return { cls: 'card', emoji: '💳', label: 'Credit Card' };
@@ -178,10 +183,14 @@ function render() {
   let cardSum = 0, cardCnt = 0;
   let bankSum = 0, bankCnt = 0;
   let billSum = 0, billCnt = 0;
+  let creditSum = 0, creditCnt = 0;
 
   for (const t of allTxs) {
     const amt = Number(t.amount || 0);
-    if (isBillPayment(t)) {
+    if (isCredit(t)) {
+      creditSum += amt;
+      creditCnt++;
+    } else if (isBillPayment(t)) {
       billSum += amt;
       billCnt++;
     } else if ((t.method || '').toLowerCase().includes('credit')) {
@@ -193,13 +202,21 @@ function render() {
     }
   }
 
-  const totalSpend = cardSum + bankSum + (state.includeBills ? billSum : 0);
+  const totalDebit = cardSum + bankSum + (state.includeBills ? billSum : 0);
+  const netFlow = creditSum - totalDebit;
   const activeDays = new Set(
-    allTxs.filter((t) => state.includeBills || !isBillPayment(t)).map((t) => t.date)
+    allTxs.filter((t) => !isCredit(t) && (state.includeBills || !isBillPayment(t))).map((t) => t.date)
   ).size;
 
-  el('kpiTotal').textContent = formatINR(totalSpend);
-  el('kpiAvg').textContent = activeDays ? `Avg ${formatINR(totalSpend / activeDays)} / active day` : 'No spend yet';
+  el('kpiTotal').textContent = formatINR(totalDebit);
+  el('kpiAvg').textContent = activeDays ? `Avg ${formatINR(totalDebit / activeDays)} / active day` : 'No debit yet';
+  el('kpiCredit').textContent = `+${formatINR(creditSum)}`;
+  el('kpiCreditCount').textContent = `${creditCnt} txn${creditCnt === 1 ? '' : 's'}`;
+  const netEl = el('kpiNet');
+  netEl.textContent = `${netFlow >= 0 ? '+' : '-'}${formatINR(Math.abs(netFlow))}`;
+  netEl.className = `kpi-value ${netFlow >= 0 ? 'text-emerald' : 'text-rose'}`;
+  el('kpiNetHint').textContent = netFlow >= 0 ? 'Surplus this month' : 'Deficit this month';
+
   el('kpiCard').textContent = formatINR(cardSum);
   el('kpiCardCount').textContent = `${cardCnt} txn${cardCnt === 1 ? '' : 's'}`;
   el('kpiBank').textContent = formatINR(bankSum);
@@ -216,13 +233,17 @@ function renderCharts(monthTxs, cardSum, bankSum, billSum) {
 
   const [y, m] = state.selectedMonth.split('-').map(Number);
   const daysInMonth = new Date(y, m, 0).getDate();
-  const dailyTotals = Array(daysInMonth).fill(0);
+  const dailyDebits = Array(daysInMonth).fill(0);
+  const dailyCredits = Array(daysInMonth).fill(0);
 
   for (const t of monthTxs) {
-    if (!state.includeBills && isBillPayment(t)) continue;
     const day = Number(t.date.slice(8, 10));
-    if (day >= 1 && day <= daysInMonth) {
-      dailyTotals[day - 1] += Number(t.amount || 0);
+    if (day < 1 || day > daysInMonth) continue;
+    if (isCredit(t)) {
+      dailyCredits[day - 1] += Number(t.amount || 0);
+    } else {
+      if (!state.includeBills && isBillPayment(t)) continue;
+      dailyDebits[day - 1] += Number(t.amount || 0);
     }
   }
 
@@ -235,17 +256,28 @@ function renderCharts(monthTxs, cardSum, bankSum, billSum) {
       labels,
       datasets: [
         {
-          label: 'Spend (₹)',
-          data: dailyTotals,
-          backgroundColor: 'rgba(99, 102, 241, 0.8)',
-          borderRadius: 4,
+          label: 'Debit (₹)',
+          data: dailyDebits,
+          backgroundColor: 'rgba(129, 140, 248, 0.85)',
+          borderRadius: 3,
+        },
+        {
+          label: 'Credit (₹)',
+          data: dailyCredits,
+          backgroundColor: 'rgba(52, 211, 153, 0.85)',
+          borderRadius: 3,
         },
       ],
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: { color: '#cbd5e1', font: { size: 10 }, boxWidth: 10 },
+        },
+      },
       scales: {
         x: {
           ticks: { color: '#8b9bb4', font: { size: 10 }, maxTicksLimit: 11 },
@@ -265,7 +297,7 @@ function renderCharts(monthTxs, cardSum, bankSum, billSum) {
 
   const mLabels = ['Credit Card', 'Bank / UPI'];
   const mValues = [cardSum, bankSum];
-  const mColors = ['#818cf8', '#34d399'];
+  const mColors = ['#818cf8', '#38bdf8'];
   if (state.includeBills || (cardSum === 0 && bankSum === 0 && billSum > 0)) {
     mLabels.push('CC Bill Payment');
     mValues.push(billSum);
@@ -303,6 +335,8 @@ function renderTimeline(monthTxs) {
   const q = state.search.trim().toLowerCase();
   const filtered = monthTxs
     .filter((t) => {
+      if (state.filter === 'credit') return isCredit(t);
+      if (state.filter === 'debit') return !isCredit(t);
       if (state.filter === 'Bill Payment') return isBillPayment(t);
       if (state.filter !== 'all') {
         if (isBillPayment(t) && !state.includeBills) return false;
@@ -312,7 +346,7 @@ function renderTimeline(monthTxs) {
     })
     .filter((t) => {
       if (!q) return true;
-      return [t.merchant, t.account, t.method, t.category, t.notes]
+      return [t.merchant, t.account, t.method, t.category, t.type, t.notes]
         .filter(Boolean)
         .some((s) => s.toLowerCase().includes(q));
     })
@@ -332,18 +366,26 @@ function renderTimeline(monthTxs) {
 
   let html = '';
   for (const [date, items] of byDay.entries()) {
-    const dayTotal = items
-      .filter((t) => state.includeBills || !isBillPayment(t))
+    const dayDebit = items
+      .filter((t) => !isCredit(t) && (state.includeBills || !isBillPayment(t)))
       .reduce((sum, t) => sum + Number(t.amount || 0), 0);
+    const dayCredit = items
+      .filter((t) => isCredit(t))
+      .reduce((sum, t) => sum + Number(t.amount || 0), 0);
+
+    const summaryParts = [];
+    if (dayCredit > 0) summaryParts.push(`<span class="text-emerald">+${formatINR(dayCredit)}</span>`);
+    if (dayDebit > 0 || !summaryParts.length) summaryParts.push(`-${formatINR(dayDebit)}`);
 
     html += `<div class="day-group">
       <div class="day-header">
         <span>${formatDayHeader(date)}</span>
-        <span class="day-total">${formatINR(dayTotal)}</span>
+        <span class="day-total">${summaryParts.join(' &nbsp; ')}</span>
       </div>`;
 
     for (const t of items) {
       const st = methodStyle(t);
+      const cred = isCredit(t);
       const timeStr = formatTime12(t.time);
       html += `<div class="tx-row">
         <div class="tx-left">
@@ -357,7 +399,7 @@ function renderTimeline(monthTxs) {
             </div>
           </div>
         </div>
-        <div class="tx-amount">${formatINR(t.amount)}</div>
+        <div class="tx-amount ${cred ? 'is-credit' : 'is-debit'}">${cred ? '+' : '-'}${formatINR(t.amount)}</div>
       </div>`;
     }
     html += `</div>`;
