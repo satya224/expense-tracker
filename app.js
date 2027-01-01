@@ -146,20 +146,49 @@ function formatTime12(timeStr) {
 }
 
 function isBillPayment(t) {
-  return t.category === 'Bill Payment' || t.isBillPayment === true;
+  return t.category === 'Bill Payment' || t.category === 'CC Bill Payment' || t.isBillPayment === true;
+}
+
+function isInvestment(t) {
+  return t.category === 'Investments / SIP';
+}
+
+function isInsurance(t) {
+  return t.category === 'Insurance';
 }
 
 function isCredit(t) {
   return (t.type || 'debit').toLowerCase() === 'credit';
 }
 
+function categoryIcon(cat) {
+  const map = {
+    'Food & Dining': '🍔',
+    'Movies & Entertainment': '🎬',
+    'Shopping': '🛍️',
+    'Travel': '✈️',
+    'Bills & Utilities': '💡',
+    'Health': '💊',
+    'Insurance': '🛡️',
+    'Investments / SIP': '📈',
+    'CC Bill Payment': '🧾',
+    'Bill Payment': '🧾',
+    'Income': '↙️',
+    'Transfers': '🏦',
+  };
+  return map[cat] || '💳';
+}
+
 function methodStyle(t) {
   if (isCredit(t)) return { cls: 'credit', emoji: '↙️', label: 'Credit' };
   if (isBillPayment(t)) return { cls: 'bill', emoji: '🧾', label: 'CC Bill' };
+  if (isInvestment(t)) return { cls: 'invest', emoji: '📈', label: 'SIP' };
+  if (isInsurance(t)) return { cls: 'insurance', emoji: '🛡️', label: 'Insurance' };
+  const cat = t.category || 'Other';
   const m = (t.method || '').toLowerCase();
-  if (m.includes('credit')) return { cls: 'card', emoji: '💳', label: 'Credit Card' };
-  if (m.includes('upi')) return { cls: 'upi', emoji: '📱', label: 'UPI' };
-  return { cls: 'bank', emoji: '🏦', label: 'Bank Transfer' };
+  if (m.includes('credit')) return { cls: 'card', emoji: categoryIcon(cat), label: cat === 'Other' ? 'Credit Card' : cat };
+  if (m.includes('upi')) return { cls: 'upi', emoji: categoryIcon(cat), label: 'UPI' };
+  return { cls: 'bank', emoji: categoryIcon(cat), label: cat === 'Transfers' ? 'Bank Transfer' : cat };
 }
 
 function render() {
@@ -179,9 +208,10 @@ function render() {
   el('monthLabel').textContent = formatMonthLabel(state.selectedMonth);
   el('txCountLabel').textContent = `${allTxs.length} transaction${allTxs.length === 1 ? '' : 's'}`;
 
-  // Calculate KPIs
+  // Calculate KPIs across 4 clean buckets
   let cardSum = 0, cardCnt = 0;
-  let bankSum = 0, bankCnt = 0;
+  let bankSpendSum = 0;
+  let investSum = 0, investCnt = 0;
   let billSum = 0, billCnt = 0;
   let creditSum = 0, creditCnt = 0;
 
@@ -193,57 +223,64 @@ function render() {
     } else if (isBillPayment(t)) {
       billSum += amt;
       billCnt++;
+    } else if (isInvestment(t)) {
+      investSum += amt;
+      investCnt++;
     } else if ((t.method || '').toLowerCase().includes('credit')) {
       cardSum += amt;
       cardCnt++;
     } else {
-      bankSum += amt;
-      bankCnt++;
+      bankSpendSum += amt;
     }
   }
 
-  const totalDebit = cardSum + bankSum + (state.includeBills ? billSum : 0);
-  const netFlow = creditSum - totalDebit;
+  const realSpend = cardSum + bankSpendSum + (state.includeBills ? billSum : 0);
+  const netFlow = creditSum - realSpend - investSum;
   const activeDays = new Set(
-    allTxs.filter((t) => !isCredit(t) && (state.includeBills || !isBillPayment(t))).map((t) => t.date)
+    allTxs.filter((t) => !isCredit(t) && !isInvestment(t) && (state.includeBills || !isBillPayment(t))).map((t) => t.date)
   ).size;
 
-  el('kpiTotal').textContent = formatINR(totalDebit);
-  el('kpiAvg').textContent = activeDays ? `Avg ${formatINR(totalDebit / activeDays)} / active day` : 'No debit yet';
+  el('kpiTotal').textContent = formatINR(realSpend);
+  el('kpiAvg').textContent = activeDays ? `Avg ${formatINR(realSpend / activeDays)} / active day` : 'No spend yet';
+  el('kpiInvest').textContent = formatINR(investSum);
+  el('kpiInvestCount').textContent = `${investCnt} txn${investCnt === 1 ? '' : 's'} (wealth)`;
   el('kpiCredit').textContent = `+${formatINR(creditSum)}`;
   el('kpiCreditCount').textContent = `${creditCnt} txn${creditCnt === 1 ? '' : 's'}`;
   const netEl = el('kpiNet');
   netEl.textContent = `${netFlow >= 0 ? '+' : '-'}${formatINR(Math.abs(netFlow))}`;
   netEl.className = `kpi-value ${netFlow >= 0 ? 'text-emerald' : 'text-rose'}`;
-  el('kpiNetHint').textContent = netFlow >= 0 ? 'Surplus this month' : 'Deficit this month';
+  el('kpiNetHint').textContent = netFlow >= 0 ? 'Surplus after SIP' : 'Deficit after SIP';
 
   el('kpiCard').textContent = formatINR(cardSum);
   el('kpiCardCount').textContent = `${cardCnt} txn${cardCnt === 1 ? '' : 's'}`;
-  el('kpiBank').textContent = formatINR(bankSum);
-  el('kpiBankCount').textContent = `${bankCnt} txn${bankCnt === 1 ? '' : 's'}`;
   el('kpiBills').textContent = formatINR(billSum);
   el('kpiBillsCount').textContent = `${billCnt} txn${billCnt === 1 ? '' : 's'}`;
 
-  renderCharts(allTxs, cardSum, bankSum, billSum);
+  renderCharts(allTxs);
+  renderTopMerchants(allTxs);
   renderTimeline(allTxs);
 }
 
-function renderCharts(monthTxs, cardSum, bankSum, billSum) {
+function renderCharts(monthTxs) {
   if (typeof Chart === 'undefined') return;
 
   const [y, m] = state.selectedMonth.split('-').map(Number);
   const daysInMonth = new Date(y, m, 0).getDate();
   const dailyDebits = Array(daysInMonth).fill(0);
   const dailyCredits = Array(daysInMonth).fill(0);
+  const catTotals = {};
 
   for (const t of monthTxs) {
     const day = Number(t.date.slice(8, 10));
     if (day < 1 || day > daysInMonth) continue;
+    const amt = Number(t.amount || 0);
     if (isCredit(t)) {
-      dailyCredits[day - 1] += Number(t.amount || 0);
+      dailyCredits[day - 1] += amt;
     } else {
       if (!state.includeBills && isBillPayment(t)) continue;
-      dailyDebits[day - 1] += Number(t.amount || 0);
+      dailyDebits[day - 1] += amt;
+      const cat = t.category || 'Other';
+      catTotals[cat] = (catTotals[cat] || 0) + amt;
     }
   }
 
@@ -295,24 +332,20 @@ function renderCharts(monthTxs, cardSum, bankSum, billSum) {
     },
   });
 
-  const mLabels = ['Credit Card', 'Bank / UPI'];
-  const mValues = [cardSum, bankSum];
-  const mColors = ['#818cf8', '#38bdf8'];
-  if (state.includeBills || (cardSum === 0 && bankSum === 0 && billSum > 0)) {
-    mLabels.push('CC Bill Payment');
-    mValues.push(billSum);
-    mColors.push('#fbbf24');
-  }
+  const sortedCats = Object.entries(catTotals).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const cLabels = sortedCats.length ? sortedCats.map(([k]) => k) : ['No spend'];
+  const cVals = sortedCats.length ? sortedCats.map(([, v]) => v) : [1];
+  const palette = ['#818cf8', '#38bdf8', '#2dd4bf', '#f472b6', '#fbbf24', '#fb7185'];
 
   if (state.methodChart) state.methodChart.destroy();
-  state.methodChart = new Chart(el('methodChart'), {
+  state.methodChart = new Chart(el('categoryChart'), {
     type: 'doughnut',
     data: {
-      labels: mLabels,
+      labels: cLabels,
       datasets: [
         {
-          data: mValues.every((v) => v === 0) ? [1] : mValues,
-          backgroundColor: mValues.every((v) => v === 0) ? ['#1f2a44'] : mColors,
+          data: cVals,
+          backgroundColor: sortedCats.length ? palette.slice(0, cVals.length) : ['#1f2a44'],
           borderWidth: 0,
         },
       ],
@@ -320,15 +353,44 @@ function renderCharts(monthTxs, cardSum, bankSum, billSum) {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      cutout: '66%',
+      cutout: '62%',
       plugins: {
         legend: {
           position: 'bottom',
-          labels: { color: '#cbd5e1', font: { size: 11 }, boxWidth: 10 },
+          labels: { color: '#cbd5e1', font: { size: 10 }, boxWidth: 9 },
         },
       },
     },
   });
+}
+
+function renderTopMerchants(monthTxs) {
+  const wrap = el('topMerchants');
+  if (!wrap) return;
+  const totals = {};
+  for (const t of monthTxs) {
+    if (isCredit(t) || isBillPayment(t)) continue;
+    const name = t.merchant || t.account || 'Other';
+    totals[name] = (totals[name] || 0) + Number(t.amount || 0);
+  }
+  const top = Object.entries(totals).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  if (!top.length) {
+    wrap.innerHTML = `<div class="empty-state" style="padding:14px;">No spend entries yet.</div>`;
+    return;
+  }
+  const maxVal = top[0][1] || 1;
+  wrap.innerHTML = top
+    .map(([name, val]) => {
+      const pct = Math.max(4, Math.round((val / maxVal) * 100));
+      return `<div class="m-row">
+        <div class="m-top">
+          <span class="m-name">${escapeHtml(name)}</span>
+          <span class="m-amt">${formatINR(val)}</span>
+        </div>
+        <div class="m-bar-bg"><div class="m-bar-fill" style="width:${pct}%"></div></div>
+      </div>`;
+    })
+    .join('');
 }
 
 function renderTimeline(monthTxs) {
@@ -336,7 +398,9 @@ function renderTimeline(monthTxs) {
   const filtered = monthTxs
     .filter((t) => {
       if (state.filter === 'credit') return isCredit(t);
-      if (state.filter === 'debit') return !isCredit(t);
+      if (state.filter === 'spend') return !isCredit(t) && !isInvestment(t) && !isBillPayment(t);
+      if (state.filter === 'Investments / SIP') return isInvestment(t);
+      if (state.filter === 'Insurance') return isInsurance(t);
       if (state.filter === 'Bill Payment') return isBillPayment(t);
       if (state.filter !== 'all') {
         if (isBillPayment(t) && !state.includeBills) return false;
