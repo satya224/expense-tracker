@@ -82,29 +82,29 @@
       <!-- Summary KPI Cards -->
       <section class="kpi-grid">
         <div class="kpi-card kpi-total">
-          <div class="kpi-label">Total Debit (Spend)</div>
+          <div class="kpi-label">Real Spend</div>
           <div id="kpiTotal" class="kpi-value">₹0</div>
           <div id="kpiAvg" class="kpi-hint">Avg ₹0 / day</div>
         </div>
+        <div class="kpi-card kpi-invest">
+          <div class="kpi-label">Investments / SIP</div>
+          <div id="kpiInvest" class="kpi-value text-teal">₹0</div>
+          <div id="kpiInvestCount" class="kpi-hint">0 txns</div>
+        </div>
         <div class="kpi-card kpi-credit">
-          <div class="kpi-label">Total Credit (Inflow)</div>
+          <div class="kpi-label">Income / Credits</div>
           <div id="kpiCredit" class="kpi-value text-emerald">₹0</div>
           <div id="kpiCreditCount" class="kpi-hint">0 txns</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Net Flow</div>
+          <div class="kpi-label">Net Cash Flow</div>
           <div id="kpiNet" class="kpi-value">₹0</div>
-          <div id="kpiNetHint" class="kpi-hint">Credit − Debit</div>
+          <div id="kpiNetHint" class="kpi-hint">Inflow − Outflow</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Credit Card</div>
           <div id="kpiCard" class="kpi-value text-indigo">₹0</div>
           <div id="kpiCardCount" class="kpi-hint">0 txns</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Bank / UPI (Debit)</div>
-          <div id="kpiBank" class="kpi-value text-sky">₹0</div>
-          <div id="kpiBankCount" class="kpi-hint">0 txns</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">CC Bill Payments</div>
@@ -126,13 +126,22 @@
         </div>
         <div class="card">
           <div class="card-header">
-            <h2>Debit By Method</h2>
-            <span class="badge-subtle">Share</span>
+            <h2>Spend By Category</h2>
+            <span class="badge-subtle">Top categories</span>
           </div>
           <div class="chart-wrap chart-wrap-sm">
-            <canvas id="methodChart"></canvas>
+            <canvas id="categoryChart"></canvas>
           </div>
         </div>
+      </section>
+
+      <!-- Top Merchants -->
+      <section class="card">
+        <div class="card-header">
+          <h2>Top Merchants / Tags</h2>
+          <span class="badge-subtle">This month</span>
+        </div>
+        <div id="topMerchants" class="merchants-list"></div>
       </section>
 
       <!-- Filters & Search -->
@@ -141,17 +150,18 @@
           id="searchInput"
           type="search"
           class="search-input"
-          placeholder="Search merchant, bank, card..."
+          placeholder="Search merchant, category, bank, card..."
           aria-label="Search transactions"
         />
         <div class="chip-row" id="filterChips">
           <button class="chip active" data-filter="all">All</button>
-          <button class="chip" data-filter="debit">Debit</button>
+          <button class="chip" data-filter="spend">Real Spend</button>
+          <button class="chip" data-filter="Investments / SIP">SIP</button>
+          <button class="chip" data-filter="Insurance">Insurance</button>
           <button class="chip" data-filter="credit">Credit</button>
           <button class="chip" data-filter="Credit Card">Credit Card</button>
           <button class="chip" data-filter="Bank Transfer">Bank Transfer</button>
-          <button class="chip" data-filter="UPI">UPI</button>
-          <button class="chip" data-filter="Bill Payment">Bill Payment</button>
+          <button class="chip" data-filter="Bill Payment">CC Bill</button>
         </div>
       </section>
 
