@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f19" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>SpendLens — Expense Tracker</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+</head>
+<body>
+  <!-- Lock Screen -->
+  <div id="lockScreen" class="lock-screen">
+    <div class="lock-card">
+      <div class="lock-logo">₹</div>
+      <h1>SpendLens</h1>
+      <p class="lock-subtitle">Enter your passcode to decrypt your spending data.</p>
+      <form id="unlockForm" autocomplete="off">
+        <input
+          id="pinInput"
+          type="password"
+          inputmode="numeric"
+          placeholder="Enter PIN"
+          maxlength="24"
+          required
+          aria-label="Passcode"
+        />
+        <label class="remember-row">
+          <input id="rememberPin" type="checkbox" checked />
+          <span>Remember on this device</span>
+        </label>
+        <button id="unlockBtn" type="submit" class="btn-primary">Unlock Tracker</button>
+        <p id="unlockError" class="error-text" role="alert"></p>
+      </form>
+      <p class="lock-footnote">AES-256-GCM client-side encrypted • Zero server storage</p>
+    </div>
+  </div>
+
+  <!-- Main App -->
+  <div id="app" class="app hidden">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">₹</div>
+        <div>
+          <div class="brand-name">SpendLens</div>
+          <div id="lastUpdated" class="brand-sub">Synced daily at 9:00 AM</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="refreshBtn" class="icon-btn" title="Refresh data" aria-label="Refresh">↻</button>
+        <button id="lockBtn" class="icon-btn" title="Lock app" aria-label="Lock">🔒</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Month Switcher -->
+      <section class="month-bar">
+        <button id="prevMonth" class="month-btn" aria-label="Previous month">‹</button>
+        <div class="month-label-wrap">
+          <div id="monthLabel" class="month-label">January 2027</div>
+          <div id="txCountLabel" class="month-sub">0 transactions</div>
+        </div>
+        <button id="nextMonth" class="month-btn" aria-label="Next month">›</button>
+      </section>
+
+      <!-- Bill Payment Toggle -->
+      <section class="toggle-bar">
+        <label class="toggle-label">
+          <input id="includeBills" type="checkbox" />
+          <span>Include CC bill payments in total</span>
+        </label>
+      </section>
+
+      <!-- Summary KPI Cards -->
+      <section class="kpi-grid">
+        <div class="kpi-card kpi-total">
+          <div class="kpi-label">Total Monthly Spend</div>
+          <div id="kpiTotal" class="kpi-value">₹0</div>
+          <div id="kpiAvg" class="kpi-hint">Avg ₹0 / day</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Credit Card</div>
+          <div id="kpiCard" class="kpi-value text-indigo">₹0</div>
+          <div id="kpiCardCount" class="kpi-hint">0 txns</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Bank / UPI</div>
+          <div id="kpiBank" class="kpi-value text-emerald">₹0</div>
+          <div id="kpiBankCount" class="kpi-hint">0 txns</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">CC Bill Payments</div>
+          <div id="kpiBills" class="kpi-value text-amber">₹0</div>
+          <div id="kpiBillsCount" class="kpi-hint">0 txns</div>
+        </div>
+      </section>
+
+      <!-- Charts -->
+      <section class="charts-grid">
+        <div class="card">
+          <div class="card-header">
+            <h2>Daily Spending</h2>
+            <span class="badge-subtle">₹ / day</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="dailyChart"></canvas>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h2>By Method</h2>
+            <span class="badge-subtle">Share</span>
+          </div>
+          <div class="chart-wrap chart-wrap-sm">
+            <canvas id="methodChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- Filters & Search -->
+      <section class="filters-section">
+        <input
+          id="searchInput"
+          type="search"
+          class="search-input"
+          placeholder="Search merchant, bank, card..."
+          aria-label="Search transactions"
+        />
+        <div class="chip-row" id="filterChips">
+          <button class="chip active" data-filter="all">All</button>
+          <button class="chip" data-filter="Credit Card">Credit Card</button>
+          <button class="chip" data-filter="Bank Transfer">Bank Transfer</button>
+          <button class="chip" data-filter="UPI">UPI</button>
+          <button class="chip" data-filter="Bill Payment">Bill Payment</button>
+        </div>
+      </section>
+
+      <!-- Daily Timeline -->
+      <section id="timeline" class="timeline"></section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
