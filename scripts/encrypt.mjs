@@ -61,16 +61,27 @@ function toMinutes(date, time) {
 }
 
 function isDuplicate(existing, candidate) {
+  // 1. Exact same email / unique key
   if (candidate.emailId && existing.emailId === candidate.emailId) return true;
   const exType = existing.type || 'debit';
   const candType = candidate.type || 'debit';
   if (exType !== candType) return false;
-  if (
-    candidate.amount === existing.amount &&
-    candidate.date === existing.date &&
-    Math.abs(toMinutes(existing.date, existing.time) - toMinutes(candidate.date, candidate.time)) <= 5
-  ) {
-    return true;
+  // 2. If both have a bank running balance (balanceAfter), they are the same tx ONLY if balanceAfter matches
+  if (existing.balanceAfter != null && candidate.balanceAfter != null) {
+    return (
+      existing.date === candidate.date &&
+      existing.amount === candidate.amount &&
+      existing.account === candidate.account &&
+      Math.abs(existing.balanceAfter - candidate.balanceAfter) < 0.01
+    );
+  }
+  // 3. Cross-source dedup ONLY between a CC Bill Payment confirmation (e.g. CRED) and a bank debit alert
+  if (Boolean(existing.isBillPayment) !== Boolean(candidate.isBillPayment)) {
+    return (
+      candidate.amount === existing.amount &&
+      candidate.date === existing.date &&
+      Math.abs(toMinutes(existing.date, existing.time) - toMinutes(candidate.date, candidate.time)) <= 10
+    );
   }
   return false;
 }
