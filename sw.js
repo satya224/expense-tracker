@@ -1,4 +1,4 @@
-const CACHE_NAME = 'spendlens-v1';
+const CACHE_NAME = 'spendlens-v2';
 const SHELL = ['./', './index.html', './styles.css', './app.js', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (e) => {
