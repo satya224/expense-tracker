@@ -1,7 +1,27 @@
 /* SpendLens - Client-side AES-256-GCM decrypted Expense Tracker */
 
 const STORAGE_KEY = 'spendlens_pin';
+const THEME_KEY = 'spendlens_theme';
 const DATA_URL = './data/transactions.enc.json';
+
+function getTheme() {
+  return document.documentElement.getAttribute('data-theme') || 'dark';
+}
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  localStorage.setItem(THEME_KEY, theme);
+  const icon = theme === 'light' ? '🌙' : '☀️';
+  if (el('themeBtn')) el('themeBtn').textContent = icon;
+  if (el('lockThemeBtn')) el('lockThemeBtn').textContent = icon;
+  const meta = el('themeColorMeta');
+  if (meta) meta.setAttribute('content', theme === 'light' ? '#f4f6fb' : '#070b14');
+  if (state.data) renderCharts((state.data.transactions || []).filter((t) => t.date && t.date.startsWith(state.selectedMonth)));
+}
+
+function toggleTheme() {
+  applyTheme(getTheme() === 'light' ? 'dark' : 'light');
+}
 
 let state = {
   data: null,
@@ -285,6 +305,11 @@ function renderCharts(monthTxs) {
   }
 
   const labels = Array.from({ length: daysInMonth }, (_, i) => String(i + 1));
+  const isLight = getTheme() === 'light';
+  const tickColor = isLight ? '#64748b' : '#8b9bb4';
+  const legendColor = isLight ? '#334155' : '#cbd5e1';
+  const gridColor = isLight ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.05)';
+  const emptySlice = isLight ? '#e2e8f0' : '#1f2a44';
 
   if (state.dailyChart) state.dailyChart.destroy();
   state.dailyChart = new Chart(el('dailyChart'), {
@@ -295,14 +320,14 @@ function renderCharts(monthTxs) {
         {
           label: 'Debit (₹)',
           data: dailyDebits,
-          backgroundColor: 'rgba(129, 140, 248, 0.85)',
-          borderRadius: 3,
+          backgroundColor: isLight ? 'rgba(79, 70, 229, 0.85)' : 'rgba(129, 140, 248, 0.85)',
+          borderRadius: 4,
         },
         {
           label: 'Credit (₹)',
           data: dailyCredits,
-          backgroundColor: 'rgba(52, 211, 153, 0.85)',
-          borderRadius: 3,
+          backgroundColor: isLight ? 'rgba(5, 150, 105, 0.85)' : 'rgba(52, 211, 153, 0.85)',
+          borderRadius: 4,
         },
       ],
     },
@@ -312,21 +337,21 @@ function renderCharts(monthTxs) {
       plugins: {
         legend: {
           position: 'bottom',
-          labels: { color: '#cbd5e1', font: { size: 10 }, boxWidth: 10 },
+          labels: { color: legendColor, font: { size: 11, weight: '600' }, boxWidth: 10, padding: 12 },
         },
       },
       scales: {
         x: {
-          ticks: { color: '#8b9bb4', font: { size: 10 }, maxTicksLimit: 11 },
+          ticks: { color: tickColor, font: { size: 10 }, maxTicksLimit: 11 },
           grid: { display: false },
         },
         y: {
           ticks: {
-            color: '#8b9bb4',
+            color: tickColor,
             font: { size: 10 },
             callback: (v) => (v >= 1000 ? `₹${v / 1000}k` : `₹${v}`),
           },
-          grid: { color: 'rgba(255,255,255,0.05)' },
+          grid: { color: gridColor },
         },
       },
     },
@@ -335,7 +360,9 @@ function renderCharts(monthTxs) {
   const sortedCats = Object.entries(catTotals).sort((a, b) => b[1] - a[1]).slice(0, 6);
   const cLabels = sortedCats.length ? sortedCats.map(([k]) => k) : ['No spend'];
   const cVals = sortedCats.length ? sortedCats.map(([, v]) => v) : [1];
-  const palette = ['#818cf8', '#38bdf8', '#2dd4bf', '#f472b6', '#fbbf24', '#fb7185'];
+  const palette = isLight
+    ? ['#4f46e5', '#0284c7', '#0d9488', '#db2777', '#d97706', '#e11d48']
+    : ['#818cf8', '#38bdf8', '#2dd4bf', '#f472b6', '#fbbf24', '#fb7185'];
 
   if (state.methodChart) state.methodChart.destroy();
   state.methodChart = new Chart(el('categoryChart'), {
@@ -345,7 +372,7 @@ function renderCharts(monthTxs) {
       datasets: [
         {
           data: cVals,
-          backgroundColor: sortedCats.length ? palette.slice(0, cVals.length) : ['#1f2a44'],
+          backgroundColor: sortedCats.length ? palette.slice(0, cVals.length) : [emptySlice],
           borderWidth: 0,
         },
       ],
@@ -353,11 +380,11 @@ function renderCharts(monthTxs) {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      cutout: '62%',
+      cutout: '64%',
       plugins: {
         legend: {
           position: 'bottom',
-          labels: { color: '#cbd5e1', font: { size: 10 }, boxWidth: 9 },
+          labels: { color: legendColor, font: { size: 10, weight: '600' }, boxWidth: 9, padding: 10 },
         },
       },
     },
@@ -368,10 +395,13 @@ function renderTopMerchants(monthTxs) {
   const wrap = el('topMerchants');
   if (!wrap) return;
   const totals = {};
+  let grandTotal = 0;
   for (const t of monthTxs) {
     if (isCredit(t) || isBillPayment(t)) continue;
     const name = t.merchant || t.account || 'Other';
-    totals[name] = (totals[name] || 0) + Number(t.amount || 0);
+    const amt = Number(t.amount || 0);
+    totals[name] = (totals[name] || 0) + amt;
+    grandTotal += amt;
   }
   const top = Object.entries(totals).sort((a, b) => b[1] - a[1]).slice(0, 6);
   if (!top.length) {
@@ -380,12 +410,19 @@ function renderTopMerchants(monthTxs) {
   }
   const maxVal = top[0][1] || 1;
   wrap.innerHTML = top
-    .map(([name, val]) => {
+    .map(([name, val], idx) => {
       const pct = Math.max(4, Math.round((val / maxVal) * 100));
+      const share = grandTotal ? Math.round((val / grandTotal) * 100) : 0;
       return `<div class="m-row">
         <div class="m-top">
-          <span class="m-name">${escapeHtml(name)}</span>
-          <span class="m-amt">${formatINR(val)}</span>
+          <div class="m-left">
+            <span class="m-rank">${idx + 1}</span>
+            <span class="m-name">${escapeHtml(name)}</span>
+          </div>
+          <div class="m-amt-wrap">
+            <span class="m-amt">${formatINR(val)}</span>
+            <span class="m-pct">${share}%</span>
+          </div>
         </div>
         <div class="m-bar-bg"><div class="m-bar-fill" style="width:${pct}%"></div></div>
       </div>`;
@@ -478,6 +515,9 @@ function escapeHtml(str) {
 }
 
 function bindEvents() {
+  if (el('themeBtn')) el('themeBtn').addEventListener('click', toggleTheme);
+  if (el('lockThemeBtn')) el('lockThemeBtn').addEventListener('click', toggleTheme);
+
   el('unlockForm').addEventListener('submit', (e) => {
     e.preventDefault();
     loadAndUnlock(el('pinInput').value, el('rememberPin').checked);
@@ -533,6 +573,7 @@ if ('serviceWorker' in navigator) {
 }
 
 bindEvents();
+applyTheme(getTheme());
 const savedPin = localStorage.getItem(STORAGE_KEY);
 if (savedPin) {
   loadAndUnlock(savedPin, true);
