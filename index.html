@@ -82,9 +82,19 @@
       <!-- Summary KPI Cards -->
       <section class="kpi-grid">
         <div class="kpi-card kpi-total">
-          <div class="kpi-label">Total Monthly Spend</div>
+          <div class="kpi-label">Total Debit (Spend)</div>
           <div id="kpiTotal" class="kpi-value">₹0</div>
           <div id="kpiAvg" class="kpi-hint">Avg ₹0 / day</div>
+        </div>
+        <div class="kpi-card kpi-credit">
+          <div class="kpi-label">Total Credit (Inflow)</div>
+          <div id="kpiCredit" class="kpi-value text-emerald">₹0</div>
+          <div id="kpiCreditCount" class="kpi-hint">0 txns</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Net Flow</div>
+          <div id="kpiNet" class="kpi-value">₹0</div>
+          <div id="kpiNetHint" class="kpi-hint">Credit − Debit</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Credit Card</div>
@@ -92,8 +102,8 @@
           <div id="kpiCardCount" class="kpi-hint">0 txns</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Bank / UPI</div>
-          <div id="kpiBank" class="kpi-value text-emerald">₹0</div>
+          <div class="kpi-label">Bank / UPI (Debit)</div>
+          <div id="kpiBank" class="kpi-value text-sky">₹0</div>
           <div id="kpiBankCount" class="kpi-hint">0 txns</div>
         </div>
         <div class="kpi-card">
@@ -107,7 +117,7 @@
       <section class="charts-grid">
         <div class="card">
           <div class="card-header">
-            <h2>Daily Spending</h2>
+            <h2>Daily Debit vs Credit</h2>
             <span class="badge-subtle">₹ / day</span>
           </div>
           <div class="chart-wrap">
@@ -116,7 +126,7 @@
         </div>
         <div class="card">
           <div class="card-header">
-            <h2>By Method</h2>
+            <h2>Debit By Method</h2>
             <span class="badge-subtle">Share</span>
           </div>
           <div class="chart-wrap chart-wrap-sm">
@@ -136,6 +146,8 @@
         />
         <div class="chip-row" id="filterChips">
           <button class="chip active" data-filter="all">All</button>
+          <button class="chip" data-filter="debit">Debit</button>
+          <button class="chip" data-filter="credit">Credit</button>
           <button class="chip" data-filter="Credit Card">Credit Card</button>
           <button class="chip" data-filter="Bank Transfer">Bank Transfer</button>
           <button class="chip" data-filter="UPI">UPI</button>
