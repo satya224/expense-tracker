@@ -289,6 +289,11 @@ body {
   border-color: #1f5143;
 }
 
+.kpi-invest {
+  background: linear-gradient(135deg, #0f2936 0%, #141c2f 100%);
+  border-color: #1f4f63;
+}
+
 .kpi-label {
   font-size: 11px;
   color: var(--muted);
@@ -314,7 +319,50 @@ body {
 .text-emerald { color: var(--emerald); }
 .text-amber { color: var(--amber); }
 .text-sky { color: #38bdf8; }
+.text-teal { color: #2dd4bf; }
 .text-rose { color: var(--rose); }
+
+/* Top Merchants */
+.merchants-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.m-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.m-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.m-name {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.m-amt {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.m-bar-bg {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+.m-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6366f1, #38bdf8);
+}
 
 /* Charts */
 .charts-grid {
@@ -486,6 +534,8 @@ body {
 .tx-icon.upi { background: rgba(56, 189, 248, 0.16); }
 .tx-icon.bill { background: rgba(251, 191, 36, 0.16); }
 .tx-icon.credit { background: rgba(52, 211, 153, 0.18); }
+.tx-icon.invest { background: rgba(45, 212, 191, 0.16); }
+.tx-icon.insurance { background: rgba(244, 114, 182, 0.16); }
 
 .tx-info {
   min-width: 0;
@@ -521,6 +571,8 @@ body {
 .tx-badge.upi { background: rgba(56, 189, 248, 0.18); color: #38bdf8; }
 .tx-badge.bill { background: rgba(251, 191, 36, 0.18); color: var(--amber); }
 .tx-badge.credit { background: rgba(52, 211, 153, 0.18); color: var(--emerald); }
+.tx-badge.invest { background: rgba(45, 212, 191, 0.18); color: #2dd4bf; }
+.tx-badge.insurance { background: rgba(244, 114, 182, 0.18); color: #f472b6; }
 
 .tx-amount {
   font-size: 15px;
