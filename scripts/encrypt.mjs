@@ -62,6 +62,9 @@ function toMinutes(date, time) {
 
 function isDuplicate(existing, candidate) {
   if (candidate.emailId && existing.emailId === candidate.emailId) return true;
+  const exType = existing.type || 'debit';
+  const candType = candidate.type || 'debit';
+  if (exType !== candType) return false;
   if (
     candidate.amount === existing.amount &&
     candidate.date === existing.date &&
