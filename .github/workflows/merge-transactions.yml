@@ -1,0 +1,55 @@
+name: Merge Sealed SpendLens Transactions
+
+on:
+  workflow_dispatch:
+    inputs:
+      envelope:
+        description: "Base64url RSA-OAEP-256 + AES-256-GCM encrypted transaction array"
+        required: true
+        type: string
+      dry_run:
+        description: "Verify decryption and dedup without committing"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Unseal and merge transactions
+        env:
+          ENVELOPE: ${{ inputs.envelope }}
+          INGEST_PRIVATE_KEY: ${{ secrets.INGEST_PRIVATE_KEY }}
+          SPENDLENS_PASSCODE: ${{ secrets.SPENDLENS_PASSCODE }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            node scripts/merge-from-envelope.mjs merge-sealed data/transactions.enc.json env:ENVELOPE env:INGEST_PRIVATE_KEY env:SPENDLENS_PASSCODE --dry-run
+          else
+            node scripts/merge-from-envelope.mjs merge-sealed data/transactions.enc.json env:ENVELOPE env:INGEST_PRIVATE_KEY env:SPENDLENS_PASSCODE
+          fi
+
+      - name: Commit updated encrypted dataset
+        if: inputs.dry_run != true
+        run: |
+          if git diff --quiet data/transactions.enc.json; then
+            echo "No new transactions to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/transactions.enc.json
+          git commit -m "chore(spendlens): sync new encrypted transactions"
+          git push
