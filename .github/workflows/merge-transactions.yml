@@ -12,6 +12,11 @@ on:
         required: false
         default: false
         type: boolean
+  push:
+    branches:
+      - main
+    paths:
+      - data/pending-envelope.txt
 
 permissions:
   contents: write
@@ -35,6 +40,14 @@ jobs:
           SPENDLENS_PASSCODE: ${{ secrets.SPENDLENS_PASSCODE }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
+          if [ -z "$ENVELOPE" ] && [ -f data/pending-envelope.txt ]; then
+            ENVELOPE="$(tr -d '[:space:]' < data/pending-envelope.txt)"
+          fi
+          if [ -z "$ENVELOPE" ]; then
+            echo "No envelope found to merge."
+            exit 0
+          fi
+          export ENVELOPE
           if [ "$DRY_RUN" = "true" ]; then
             node scripts/merge-from-envelope.mjs merge-sealed data/transactions.enc.json env:ENVELOPE env:INGEST_PRIVATE_KEY env:SPENDLENS_PASSCODE --dry-run
           else
@@ -44,7 +57,10 @@ jobs:
       - name: Commit updated encrypted dataset
         if: inputs.dry_run != true
         run: |
-          if git diff --quiet data/transactions.enc.json; then
+          if [ -f data/pending-envelope.txt ]; then
+            git rm -f data/pending-envelope.txt
+          fi
+          if git diff --cached --quiet && git diff --quiet data/transactions.enc.json; then
             echo "No new transactions to commit."
             exit 0
           fi
